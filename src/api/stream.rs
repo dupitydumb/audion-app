@@ -104,13 +104,36 @@ pub async fn stream_track(
             Ok(bytes) => {
                 let file_size = bytes.len() as u64;
                 let mime = mime_for_format(format.as_deref());
-                return Response::builder()
-                    .status(StatusCode::OK)
-                    .header(header::CONTENT_LENGTH, file_size)
-                    .header(header::ACCEPT_RANGES, "none")
-                    .header(header::CONTENT_TYPE, mime)
-                    .body(Body::from(bytes))
-                    .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response());
+
+                let range = headers.get(header::RANGE)
+                    .and_then(|v| v.to_str().ok())
+                    .and_then(|s| parse_range(s, file_size));
+
+                return match range {
+                    Some((start, end)) => {
+                        let len = (end - start + 1) as usize;
+                        let slice = bytes.get(start as usize..=end as usize)
+                            .unwrap_or(&bytes[start as usize..])
+                            .to_vec();
+                        Response::builder()
+                            .status(StatusCode::PARTIAL_CONTENT)
+                            .header(header::CONTENT_RANGE, format!("bytes {}-{}/{}", start, end, file_size))
+                            .header(header::CONTENT_LENGTH, len)
+                            .header(header::ACCEPT_RANGES, "bytes")
+                            .header(header::CONTENT_TYPE, mime)
+                            .body(Body::from(slice))
+                            .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
+                    }
+                    None => {
+                        Response::builder()
+                            .status(StatusCode::OK)
+                            .header(header::CONTENT_LENGTH, file_size)
+                            .header(header::ACCEPT_RANGES, "bytes")
+                            .header(header::CONTENT_TYPE, mime)
+                            .body(Body::from(bytes))
+                            .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
+                    }
+                };
             }
             Err(e) => {
                 tracing::error!("Failed to fetch remote object '{}': {}", path, e);
@@ -481,15 +504,36 @@ pub async fn stream_track_subsonic(
             Ok(bytes) => {
                 let file_size = bytes.len() as u64;
                 let mime_type = mime_for_format(format.as_deref());
-                let body = Body::from(bytes);
 
-                Response::builder()
-                    .status(StatusCode::OK)
-                    .header(header::CONTENT_LENGTH, file_size)
-                    .header(header::ACCEPT_RANGES, "none")
-                    .header(header::CONTENT_TYPE, mime_type)
-                    .body(body)
-                    .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
+                let range = headers.get(header::RANGE)
+                    .and_then(|v| v.to_str().ok())
+                    .and_then(|s| parse_range(s, file_size));
+
+                match range {
+                    Some((start, end)) => {
+                        let len = (end - start + 1) as usize;
+                        let slice = bytes.get(start as usize..=end as usize)
+                            .unwrap_or(&bytes[start as usize..])
+                            .to_vec();
+                        Response::builder()
+                            .status(StatusCode::PARTIAL_CONTENT)
+                            .header(header::CONTENT_RANGE, format!("bytes {}-{}/{}", start, end, file_size))
+                            .header(header::CONTENT_LENGTH, len)
+                            .header(header::ACCEPT_RANGES, "bytes")
+                            .header(header::CONTENT_TYPE, mime_type)
+                            .body(Body::from(slice))
+                            .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
+                    }
+                    None => {
+                        Response::builder()
+                            .status(StatusCode::OK)
+                            .header(header::CONTENT_LENGTH, file_size)
+                            .header(header::ACCEPT_RANGES, "bytes")
+                            .header(header::CONTENT_TYPE, mime_type)
+                            .body(Body::from(bytes))
+                            .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
+                    }
+                }
             }
             Err(_) => StatusCode::NOT_FOUND.into_response(),
         }
