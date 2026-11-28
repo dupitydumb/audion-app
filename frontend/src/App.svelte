@@ -831,7 +831,7 @@
     <aside class="sidebar {sidebarOpen ? 'is-open' : ''}" aria-label="Main navigation">
       <div class="brand-section">
         <div class="brand-logo">
-          <Music size={16} aria-hidden="true" />
+          <img src="/audion-logo.png" alt="Audion" style="width: 100%; height: 100%; object-fit: contain;" />
         </div>
         <div style="display: flex; flex-direction: column;">
           <span class="brand-name">Audion</span>

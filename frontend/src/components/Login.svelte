@@ -48,7 +48,7 @@
   <div class="login-card glass-card">
     <div class="brand-section" style="justify-content: center; margin-bottom: 2rem;">
       <div class="brand-logo">
-        <Music size={20} />
+        <img src="/audion-logo.png" alt="Audion" style="width: 100%; height: 100%; object-fit: contain;" />
       </div>
       <div class="brand-info" style="display: flex; flex-direction: column; align-items: flex-start;">
         <h1 class="brand-name" style="margin: 0; line-height: 1.2;">Audion Server</h1>
